@@ -1,5 +1,5 @@
 """Transforme les objets de la base en dict au format demande par le sujet."""
-from .models import User, MLModel
+from .models import Evaluation, User, MLModel
 
 
 def iso(dt) -> str:
@@ -61,6 +61,14 @@ def model_full(m: MLModel) -> dict:
     }
 
 
-# TODO (partie 2) : evaluation(e) -> dict
-#   { id, metric, value, datasetName, comment,
-#     author: user_preview(e.author), model: e.model_id, publishDate: iso(e.publishDate) }
+def evaluation(e: Evaluation) -> dict:
+    return {
+        "id": e.id,
+        "metric": e.metric,
+        "value": e.value,
+        "datasetName": e.datasetName,
+        "comment": e.comment,
+        "author": user_preview(e.author),
+        "model": e.model_id,
+        "publishDate": iso(e.publishDate),
+    }

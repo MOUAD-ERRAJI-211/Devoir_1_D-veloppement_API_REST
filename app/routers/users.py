@@ -71,7 +71,3 @@ def list_user_models(user_id: str, p: Page = Depends(pagination), db: Session = 
         .order_by(MLModel.publishDate.desc())
     )
     return paginate(db, stmt, p, model_preview)
-
-
-# TODO (partie 2) : GET /users/{user_id}/evaluations
-# -> a mettre dans routers/evaluations.py plutot qu'ici, voir le README

@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel, ConfigDict, EmailStr, Field, HttpUrl, TypeAdapter,
-    AfterValidator,
+    AfterValidator, model_validator,
 )
 
 _url_adapter = TypeAdapter(HttpUrl)
@@ -39,7 +39,9 @@ class Location(Strict):
     city: Annotated[str, Field(min_length=2, max_length=30)] | None = None
     state: Annotated[str, Field(min_length=2, max_length=30)] | None = None
     country: Annotated[str, Field(min_length=2, max_length=30)] | None = None
-    timezone: Annotated[str, Field(pattern=r"^[+-](0?\d|1[0-4]):[0-5]\d$")] | None = None
+    timezone: Annotated[
+        str, Field(pattern=r"^[+-](?:(?:0?\d|1[0-3]):[0-5]\d|14:00)$")
+    ] | None = None
 
 
 def _check_birth(v: date | None) -> date | None:
@@ -101,8 +103,21 @@ class ModelUpdate(Strict):
 
 
 # ---------------- Evaluations ----------------
-# TODO (partie 2) : EvaluationCreate
-#   metric: "accuracy" | "f1" | "auc" | "rmse" | "mae"
-#   value: entre 0 et 1 pour accuracy/f1/auc, >= 0 pour rmse/mae
-#   datasetName 2-100, comment 2-500, author (ObjectId), model (ObjectId)
-#   -> utiliser un @model_validator(mode="after") pour verifier value selon metric
+
+class EvaluationCreate(Strict):
+    metric: Literal["accuracy", "f1", "auc", "rmse", "mae"]
+    value: Annotated[float, Field(allow_inf_nan=False)]
+    datasetName: Annotated[str, Field(min_length=2, max_length=100)] | None = None
+    comment: Annotated[str, Field(min_length=2, max_length=500)] | None = None
+    author: ObjectId
+    model: ObjectId
+
+    @model_validator(mode="after")
+    def validate_metric_value(self):
+        # Les métriques de classification sont bornées, les métriques d'erreur sont positives.
+        if self.metric in {"accuracy", "f1", "auc"}:
+            if not 0 <= self.value <= 1:
+                raise ValueError(f"{self.metric} must be between 0 and 1")
+        elif self.value < 0:
+            raise ValueError(f"{self.metric} must be greater than or equal to 0")
+        return self

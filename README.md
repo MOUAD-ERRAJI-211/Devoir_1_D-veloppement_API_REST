@@ -1,202 +1,201 @@
-# Devoir 1 - API REST : registre de modèles ML
+# Registre de modèles de Machine Learning
 
-API faite avec **Python / FastAPI** + **SQLite** (via SQLAlchemy). Pas besoin d'installer de base de données, le fichier `registry.db` est créé automatiquement au lancement.
+Projet universitaire : API REST permettant de publier des modèles de Machine Learning, de les classer par tags et d'enregistrer leurs évaluations. Le contrat de l'API suit le sujet **Développement d'APIs et SDLC, 2026-2027**.
 
-On a coupé le devoir en deux :
+## Technologies et architecture
 
-- **Partie 1 (faite)** : mise en place du projet, gestion des erreurs, pagination, **Utilisateurs**, **Modèles ML** et **Tags**.
-- **Partie 2 (à faire)** : **Évaluations**, puis les tests avec Postman et le rapport PDF.
+- Python, FastAPI et Pydantic pour l'API HTTP et la validation.
+- SQLAlchemy ORM et SQLite pour les données relationnelles.
+- Pytest et FastAPI TestClient pour les tests automatisés.
+- Postman pour les scénarios HTTP manuels.
 
----
+Les routes sont séparées par ressource dans `app/routers/`. `app/models.py` définit les tables et relations, `app/schemas.py` valide les entrées, `app/serializers.py` compose les réponses publiques, `app/utils.py` fournit pagination et vérification des identifiants, et `app/errors.py` uniformise les erreurs. `app/main.py` assemble l'application et crée les tables si elles n'existent pas.
 
-## Lancer le projet
+Les identifiants sont générés côté serveur sous forme de 24 caractères hexadécimaux. Les dates de publication et d'inscription sont générées côté serveur en UTC. SQLite a ses clés étrangères activées afin que les suppressions en cascade fonctionnent.
 
-```bash
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# Linux / Mac
-source .venv/bin/activate
+## Installation sous Windows
 
-pip install -r requirements.txt
-python seed.py                    # optionnel : remet la base à zéro avec 3 users et 4 modèles
-uvicorn app.main:app --reload
+Dans PowerShell, depuis le dossier du projet :
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-L'API tourne sur http://127.0.0.1:8000 et la doc Swagger est sur http://127.0.0.1:8000/docs (pratique pour tester vite fait sans Postman).
+Si PowerShell bloque l'activation du script, exécuter directement les programmes de l'environnement :
 
-## Structure
-
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
+
+## Base de données et démarrage
+
+Par défaut, SQLite utilise `registry.db` dans le dossier courant. Le démarrage de l'application crée les tables manquantes automatiquement. Pour choisir une autre base, définir `DATABASE_URL` avant de lancer Uvicorn, par exemple :
+
+```powershell
+$env:DATABASE_URL = "sqlite:///./registry.db"
+python -m uvicorn app.main:app --reload
+```
+
+Pour remplir la base de démonstration :
+
+```powershell
+python seed.py
+```
+
+**Attention :** `seed.py` supprime les tables et recrée la base de démonstration. Ne l'exécutez pas si `registry.db` contient des données à conserver. Les tests, eux, utilisent une base SQLite en mémoire isolée et ne réinitialisent pas la base de développement.
+
+L'API est disponible à `http://127.0.0.1:8000` et Swagger à `http://127.0.0.1:8000/docs`.
+
+## Contrat et endpoints
+
+Les routes utilisent des noms de ressources au pluriel. Les listes sont triées par date décroissante, sauf `/tags` qui renvoie les noms par ordre alphabétique. Les codes de succès sont `200` pour lecture, modification ou suppression, et `201` pour création.
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/users` | Liste paginée d'utilisateurs en User Preview |
+| GET | `/users/{user_id}` | Détail complet d'un utilisateur |
+| POST | `/users` | Création d'un utilisateur |
+| PATCH | `/users/{user_id}` | Modification partielle ; email interdit |
+| DELETE | `/users/{user_id}` | Suppression d'un utilisateur |
+| GET | `/users/{user_id}/models` | Modèles appartenant à un utilisateur |
+| GET | `/models` | Liste paginée de modèles en Model Preview |
+| GET | `/models/{model_id}` | Détail complet d'un modèle |
+| POST | `/models` | Création d'un modèle |
+| PATCH | `/models/{model_id}` | Modification partielle ; owner interdit |
+| DELETE | `/models/{model_id}` | Suppression d'un modèle |
+| GET | `/tags` | Liste paginée des tags |
+| GET | `/tags/{tag}/models` | Modèles correspondant à un tag |
+| GET | `/evaluations` | Liste paginée d'évaluations |
+| GET | `/models/{model_id}/evaluations` | Évaluations d'un modèle |
+| GET | `/users/{user_id}/evaluations` | Évaluations publiées par un utilisateur |
+| POST | `/evaluations` | Création d'une évaluation |
+| DELETE | `/evaluations/{evaluation_id}` | Suppression d'une évaluation |
+
+### Objets et validation
+
+Les clés inconnues sont refusées. `title` accepte `mr`, `miss`, `dr` ou la chaîne vide. Les noms d'utilisateur ont une longueur de 2 à 50 caractères, l'email doit être valide et unique, et les champs optionnels d'utilisateur respectent les formats définis dans les schémas.
+
+Un modèle exige `name` (3-50 caractères), `framework` (`pytorch`, `tensorflow`, `sklearn`, `xgboost` ou `other`), `version` au format `x.y.z` et un `owner` existant. `description` (6-1000 caractères), `artifactUrl`, `downloads` (par défaut `0`) et `tags` (par défaut `[]`) suivent les contraintes de `ModelCreate`. Les tags sont normalisés en minuscules sans doublons.
+
+Une évaluation exige `metric`, `value`, `author` et `model`. Les métriques permises sont `accuracy`, `f1`, `auc`, `rmse` et `mae`. Les trois premières acceptent une valeur de 0 à 1 inclus ; `rmse` et `mae` acceptent toute valeur positive ou nulle. `datasetName` (2-100 caractères) et `comment` (2-500 caractères) sont optionnels et valent `null` par défaut. `author` et `model` doivent être des identifiants au format du projet et référencer des ressources existantes. L'id et `publishDate` sont générés automatiquement.
+
+Les réponses d'évaluation contiennent `id`, `metric`, `value`, `datasetName`, `comment`, `author` (User Preview), `model` (son identifiant) et `publishDate` au format ISO 8601 UTC.
+
+### Pagination
+
+Les endpoints de liste acceptent `page` (index à partir de 0, défaut `0`) et `limit` (défaut `20`, de `5` à `50`). Le total est calculé après filtrage et avant pagination ; les lignes sont récupérées par la base de données.
+
+```json
+{
+  "data": [],
+  "total": 0,
+  "page": 0,
+  "limit": 20
+}
+```
+
+### Exemple de création d'une évaluation
+
+Remplacer les valeurs d'identifiant par celles retournées par les créations d'utilisateur et de modèle :
+
+```http
+POST /evaluations
+Content-Type: application/json
+```
+
+```json
+{
+  "metric": "accuracy",
+  "value": 0.95,
+  "datasetName": "Test Dataset",
+  "comment": "Good performance",
+  "author": "0123456789abcdef01234567",
+  "model": "89abcdef0123456701234567"
+}
+```
+
+Exemple de réponse `201 Created` :
+
+```json
+{
+  "id": "fedcba987654321001234567",
+  "metric": "accuracy",
+  "value": 0.95,
+  "datasetName": "Test Dataset",
+  "comment": "Good performance",
+  "author": {
+    "id": "0123456789abcdef01234567",
+    "title": "",
+    "firstName": "Ahmed",
+    "lastName": "Alami",
+    "picture": null
+  },
+  "model": "89abcdef0123456701234567",
+  "publishDate": "2026-12-13T16:00:00.000Z"
+}
+```
+
+### Gestion des erreurs
+
+Toutes les erreurs suivent le format `{"error": "CODE"}` ; un champ `detail` peut apporter une précision sans divulguer d'informations internes.
+
+| Code | HTTP | Exemple |
+|---|---:|---|
+| `PARAMS_NOT_VALID` | 400 | Identifiant du chemin mal formé ou pagination invalide |
+| `BODY_NOT_VALID` | 400 | Corps manquant/invalide, métrique ou valeur hors limites, clé interdite, auteur/modèle référencé inexistant |
+| `RESOURCE_NOT_FOUND` | 404 | Identifiant bien formé mais ressource absente |
+| `PATH_NOT_FOUND` | 404 | Route inexistante ; une méthode non autorisée renvoie également ce code avec HTTP 405 |
+| `SERVER_ERROR` | 500 | Erreur inattendue, journalisée côté serveur sans trace exposée au client |
+
+Les identifiants d'URL sont validés avant accès à la base. Pour la création, les références `author` et `model` se trouvent dans le corps : leur absence en base est donc signalée comme `BODY_NOT_VALID`.
+
+### Relations, suppressions et choix REST
+
+`GET` est sûr et idempotent ; `POST` crée une ressource et renvoie `201` ; `PATCH` ne modifie que les champs fournis ; `DELETE` est idempotent quant à l'effet, et renvoie `RESOURCE_NOT_FOUND` si la ressource a déjà disparu. Les champs email et owner ne sont pas modifiables par PATCH.
+
+La suppression d'un utilisateur supprime ses modèles et évaluations, ainsi que les évaluations attachées à ses modèles. Ce choix évite de conserver des références dont l'User Preview obligatoire ne pourrait plus être sérialisé. La suppression d'un modèle supprime également ses évaluations. Les relations SQLAlchemy et clés étrangères SQLite appliquent ces cascades.
+
+## Tests
+
+Installer les dépendances, puis exécuter :
+
+```powershell
+python -m pytest -q
+```
+
+Les tests couvrent les 18 opérations, les représentations, les filtres, pagination, validations, erreurs, relations et suppressions en cascade. Le fixture remplace la connexion par une base SQLite en mémoire et supprime ses tables à la fin ; il ne touche jamais `registry.db`.
+
+## Postman
+
+Importer `postman/ML_Model_Registry.postman_collection.json` et `postman/Local.postman_environment.json` dans Postman, puis sélectionner l'environnement `Local`. Il définit `baseUrl` ; la collection enregistre automatiquement `userId`, `modelId`, `evaluationId` et l'identifiant du modèle de démonstration en cascade pendant les requêtes de création.
+
+Exécuter les dossiers dans l'ordre prévu (Users, Models, Evaluations, Tags, Cascade et erreurs) afin de créer les ressources avant de les utiliser. Les requêtes d'erreur vérifient les codes HTTP et les codes applicatifs. Il n'existe pas de moyen API normal de provoquer une panne interne sans injection artificielle ; le test pytest simule une exception inattendue pour confirmer `SERVER_ERROR` et l'absence de détails internes dans la réponse.
+
+## Structure du dépôt
+
+```text
 app/
-  main.py            -> crée l'app, branche les routers et les handlers d'erreur
-  database.py        -> connexion SQLite + get_db()
-  models.py          -> les tables (User, MLModel, ModelTag, Evaluation)
-  schemas.py         -> validation des body (pydantic)
-  serializers.py     -> transforme un objet de la base en JSON au format du sujet
-  errors.py          -> les 5 codes d'erreur + handlers
-  utils.py           -> pagination, vérification des id, get_or_404
+  main.py
+  database.py
+  models.py
+  schemas.py
+  serializers.py
+  errors.py
+  utils.py
   routers/
     users.py
     ml_models.py
     tags.py
-    evaluations.py   -> PARTIE 2
-seed.py              -> données de test
+    evaluations.py
+tests/
+  conftest.py
+  test_api.py
+postman/
+  ML_Model_Registry.postman_collection.json
+  Local.postman_environment.json
+seed.py
+requirements.txt
 ```
-
----
-
-## Partie 1 - ce qui est fait
-
-### Routes
-
-| Méthode | Route | Description | Code OK |
-|---|---|---|---|
-| GET | `/users` | liste paginée, triée par date d'inscription | 200 |
-| GET | `/users/{id}` | user complet | 200 |
-| POST | `/users` | création (`firstName`, `lastName`, `email` obligatoires) | 201 |
-| PATCH | `/users/{id}` | mise à jour partielle, `email` interdit | 200 |
-| DELETE | `/users/{id}` | renvoie `{"id": ...}` | 200 |
-| GET | `/users/{id}/models` | modèles d'un user | 200 |
-| GET | `/models` | liste paginée, triée par date de publication | 200 |
-| GET | `/models/{id}` | modèle complet | 200 |
-| POST | `/models` | création (`owner`, `name`, `framework`, `version` obligatoires) | 201 |
-| PATCH | `/models/{id}` | mise à jour partielle, `owner` interdit | 200 |
-| DELETE | `/models/{id}` | renvoie `{"id": ...}` | 200 |
-| GET | `/tags` | liste des tags (chaînes) | 200 |
-| GET | `/tags/{tag}/models` | modèles qui ont ce tag | 200 |
-
-Pagination sur toutes les listes : `?page=0&limit=20` (page commence à 0, limit entre 5 et 50). Les listes sont triées de la plus récente à la plus ancienne. La réponse a toujours la forme :
-
-```json
-{ "data": [...], "total": 12, "page": 0, "limit": 20 }
-```
-
-### Choix REST
-
-- Noms de ressources au **pluriel** (`/users`, `/models`, `/evaluations`, `/tags`).
-- Les relations sont des **sous-ressources** : `/users/{id}/models`, `/tags/{tag}/models`, et pour la partie 2 `/models/{id}/evaluations` et `/users/{id}/evaluations`.
-- **GET** pour lire (sûr + idempotent), **POST** pour créer (ni l'un ni l'autre, renvoie 201), **PATCH** pour la mise à jour vu qu'on n'envoie que les champs modifiés (PUT voudrait dire remplacer toute la ressource), **DELETE** pour supprimer (idempotent : la 2e fois on a juste un 404).
-- Les id sont générés par le serveur : 24 caractères hexa (genre ObjectId mongo).
-
-### Erreurs
-
-Toutes les erreurs renvoient `{"error": "CODE"}` (avec parfois un `detail` pour savoir quel champ pose problème).
-
-| Code | HTTP | Quand |
-|---|---|---|
-| `PARAMS_NOT_VALID` | 400 | id mal formé dans l'URL (`/users/abc`), ou `page`/`limit` invalides |
-| `BODY_NOT_VALID` | 400 | JSON cassé, champ manquant/invalide, clé inconnue, `email` dans un PATCH user, `owner` dans un PATCH modèle, email déjà utilisé, owner qui n'existe pas |
-| `RESOURCE_NOT_FOUND` | 404 | l'id est bien formé mais n'existe pas |
-| `PATH_NOT_FOUND` | 404 | route inexistante (405 si la route existe mais pas avec ce verbe) |
-| `SERVER_ERROR` | 500 | exception non prévue |
-
-Petit détail : si l'`owner` d'un modèle n'existe pas, on renvoie `BODY_NOT_VALID` et pas `RESOURCE_NOT_FOUND`, parce que l'id est dans le body et pas dans l'URL. Le sujet réserve `RESOURCE_NOT_FOUND` aux requêtes avec un `{id}` dans le chemin.
-
-### Suppression d'un utilisateur
-
-Quand on supprime un user, **ses modèles et ses évaluations sont supprimés aussi** (cascade), et les évaluations faites par d'autres sur ses modèles partent avec les modèles.
-
-Pourquoi : `owner` et `author` sont obligatoires dans le sujet, donc garder un modèle ou une évaluation sans auteur casserait le format des réponses (`owner` doit être un User Preview). On aurait pu les rattacher à un compte "utilisateur supprimé", mais c'est plus compliqué pour pas grand chose dans le cadre du devoir. La cascade est gérée dans `models.py` (`cascade="all, delete-orphan"` + `ondelete="CASCADE"`), donc **rien à faire de ce côté dans la partie 2**, c'est déjà testé.
-
-### Exemples rapides (curl)
-
-```bash
-curl http://127.0.0.1:8000/users?limit=5
-
-curl -X POST http://127.0.0.1:8000/users -H "Content-Type: application/json" \
-  -d '{"title":"mr","firstName":"Omar","lastName":"Tazi","email":"omar@example.com"}'
-
-curl -X POST http://127.0.0.1:8000/models -H "Content-Type: application/json" \
-  -d '{"name":"bert-darija","framework":"pytorch","version":"1.0.0","owner":"<id du user>","tags":["nlp"]}'
-
-curl -X PATCH http://127.0.0.1:8000/models/<id> -H "Content-Type: application/json" -d '{"downloads":42}'
-
-curl http://127.0.0.1:8000/tags/nlp/models
-```
-
----
-
-## Partie 2 - ce qu'il te reste à faire
-
-Tout est déjà préparé, la table `Evaluation` existe dans `models.py` et les routes sont déclarées dans `routers/evaluations.py` (elles renvoient 501 pour l'instant). Il faut juste remplir.
-
-### 1. Le schéma de validation (`app/schemas.py`, en bas du fichier)
-
-Écrire `EvaluationCreate` (hérite de `Strict`) :
-
-- `metric` : `Literal["accuracy", "f1", "auc", "rmse", "mae"]`
-- `value` : `float`
-- `datasetName` : 2-100 caractères, optionnel
-- `comment` : 2-500 caractères, optionnel
-- `author` : `ObjectId`
-- `model` : `ObjectId`
-
-Et un `@model_validator(mode="after")` qui vérifie que `value` est entre 0 et 1 pour accuracy/f1/auc, et >= 0 pour rmse/mae (lever un `ValueError`, ça donnera automatiquement `BODY_NOT_VALID`).
-
-### 2. Le serializer (`app/serializers.py`, en bas)
-
-Une fonction `evaluation(e)` qui renvoie :
-
-```python
-{
-    "id": e.id, "metric": e.metric, "value": e.value,
-    "datasetName": e.datasetName, "comment": e.comment,
-    "author": user_preview(e.author),
-    "model": e.model_id,
-    "publishDate": iso(e.publishDate),
-}
-```
-
-### 3. Les routes (`app/routers/evaluations.py`)
-
-Remplacer chaque `_todo()` par le vrai code. Il y a des indications en commentaire dans chaque fonction, et `routers/ml_models.py` fait exactement la même chose pour les modèles, tu peux t'en inspirer :
-
-| Méthode | Route | À faire |
-|---|---|---|
-| GET | `/evaluations` | liste paginée triée par `publishDate` desc |
-| GET | `/models/{model_id}/evaluations` | `get_or_404` sur le modèle puis filtrer |
-| GET | `/users/{user_id}/evaluations` | pareil avec l'auteur |
-| POST | `/evaluations` | vérifier que author et model existent (sinon `BODY_NOT_VALID`), renvoyer 201 |
-| DELETE | `/evaluations/{evaluation_id}` | renvoyer `{"id": ...}` |
-
-Pas de PATCH pour les évaluations, le sujet ne le demande pas.
-
-Une fois fini, tu peux supprimer la fonction `_todo()` et les `# noqa`.
-
-### 4. Tests avec Postman (point **e** du sujet)
-
-Il faut montrer **toutes** les fonctionnalités (les miennes aussi). L'idée :
-
-1. `python seed.py` pour avoir une base propre, puis `uvicorn app.main:app --reload`
-2. Faire une collection Postman avec un dossier par ressource (Users, Models, Evaluations, Tags)
-3. Pour chaque route : un cas qui marche + au moins un cas d'erreur. Les 5 erreurs doivent apparaître au moins une fois :
-   - `PARAMS_NOT_VALID` : `GET /users/123`
-   - `BODY_NOT_VALID` : `POST /users` sans email, ou `PATCH /users/{id}` avec un email
-   - `RESOURCE_NOT_FOUND` : `GET /models/aaaaaaaaaaaaaaaaaaaaaaaa`
-   - `PATH_NOT_FOUND` : `GET /blabla`
-   - `SERVER_ERROR` : difficile à provoquer volontairement, on peut juste l'expliquer dans le rapport (voir `errors.py`)
-4. Montrer aussi la suppression en cascade : supprimer un user puis faire un GET sur un de ses modèles -> 404
-5. Exporter la collection en JSON et la mettre dans un dossier `postman/` du repo
-
-### 5. Le rapport PDF
-
-Nom : `REST_API_NOM1_NOM2.pdf`. Dedans :
-
-- captures d'écran des étapes (lancement, Swagger, requêtes Postman)
-- explications : on peut reprendre les parties "Choix REST", "Erreurs" et "Suppression d'un utilisateur" de ce README
-- le lien du repo GitHub
-
----
-
-## Avancement
-
-- [x] Setup projet, base SQLite
-- [x] Gestion des erreurs (5 codes)
-- [x] Pagination
-- [x] Users (liste, détail, création, update, suppression + cascade)
-- [x] Modèles ML (liste, par user, par tag, détail, création, update, suppression)
-- [x] Tags
-- [ ] Évaluations
-- [ ] Collection Postman + captures
-- [ ] Rapport PDF

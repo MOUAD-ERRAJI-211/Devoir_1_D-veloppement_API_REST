@@ -58,6 +58,3 @@ def delete_model(model_id: str, db: Session = Depends(get_db)):
     db.delete(m)  # ses evaluations sont supprimees aussi
     db.commit()
     return {"id": model_id}
-
-
-# TODO (partie 2) : GET /models/{model_id}/evaluations -> dans routers/evaluations.py
