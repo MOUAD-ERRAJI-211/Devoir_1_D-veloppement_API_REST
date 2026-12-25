@@ -11,18 +11,18 @@ import java.util.Set;
 /** Corps de POST /evaluations : author, model, metric et value sont obligatoires. */
 public record EvaluationCreate(
         @NotNull @Pattern(regexp = Rules.METRIC,
-                message = "metric must be accuracy, f1, auc, rmse or mae") String metric,
+                message = "{validation.metric}") String metric,
         @NotNull Double value,
         @Size(min = 2, max = 100) String datasetName,
         @Size(min = 2, max = 500) String comment,
-        @NotNull @Pattern(regexp = Rules.OBJECT_ID, message = "author must be a user id (24 hex)") String author,
-        @NotNull @Pattern(regexp = Rules.OBJECT_ID, message = "model must be a model id (24 hex)") String model) {
+        @NotNull @Pattern(regexp = Rules.OBJECT_ID, message = "{validation.author.id}") String author,
+        @NotNull @Pattern(regexp = Rules.OBJECT_ID, message = "{validation.model.id}") String model) {
 
     private static final Set<String> BOUNDED = Set.of("accuracy", "f1", "auc");
 
     /** accuracy, f1, auc : entre 0 et 1 ; rmse, mae : positif ou nul. */
     @JsonIgnore
-    @AssertTrue(message = "value must be between 0 and 1 for accuracy, f1, auc and >= 0 for rmse, mae")
+    @AssertTrue(message = "{validation.value.range}")
     public boolean isValueInRange() {
         if (value == null || metric == null) {
             return true; // deja signale par @NotNull

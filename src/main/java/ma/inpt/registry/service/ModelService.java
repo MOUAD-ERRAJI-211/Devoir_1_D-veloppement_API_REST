@@ -43,7 +43,7 @@ public class ModelService {
     public ModelFull create(ModelCreate body) {
         // owner vient du corps : s'il n'existe pas, c'est le corps qui est invalide
         User owner = userRepository.findById(body.owner())
-                .orElseThrow(() -> new ApiException(ErrorCode.BODY_NOT_VALID, "owner does not exist"));
+                .orElseThrow(() -> new ApiException(ErrorCode.BODY_NOT_VALID, "detail.owner.unknown"));
         MlModel m = new MlModel();
         m.setName(body.name());
         m.setDescription(body.description());

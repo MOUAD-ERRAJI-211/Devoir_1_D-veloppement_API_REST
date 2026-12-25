@@ -10,6 +10,6 @@ public record LocationDto(
         @Size(min = 2, max = 30) String state,
         @Size(min = 2, max = 30) String country,
         @Pattern(regexp = "^[+-](?:(?:0?\\d|1[0-3]):[0-5]\\d|14:00)$",
-                message = "timezone must look like +7:00 or -1:00 (between -14:00 and +14:00)")
+                message = "{validation.timezone}")
         String timezone) {
 }

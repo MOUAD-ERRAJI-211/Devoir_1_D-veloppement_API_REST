@@ -32,7 +32,8 @@ class ServerErrorTest {
         MvcResult result = mvc.perform(get("/evaluations")).andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(500);
-        assertThat(result.getResponse().getContentAsString()).isEqualTo("{\"error\":\"SERVER_ERROR\"}");
+        assertThat(result.getResponse().getContentAsString())
+                .isEqualTo("{\"error\":\"SERVER_ERROR\",\"message\":\"Server error; please try again later.\"}");
         assertThat(result.getResponse().getContentAsString()).doesNotContain("private detail");
     }
 }

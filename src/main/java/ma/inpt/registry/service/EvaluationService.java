@@ -59,9 +59,9 @@ public class EvaluationService {
     @Transactional
     public EvaluationView create(EvaluationCreate body) {
         User author = userRepository.findById(body.author())
-                .orElseThrow(() -> new ApiException(ErrorCode.BODY_NOT_VALID, "author does not exist"));
+                .orElseThrow(() -> new ApiException(ErrorCode.BODY_NOT_VALID, "detail.author.unknown"));
         MlModel model = modelRepository.findById(body.model())
-                .orElseThrow(() -> new ApiException(ErrorCode.BODY_NOT_VALID, "model does not exist"));
+                .orElseThrow(() -> new ApiException(ErrorCode.BODY_NOT_VALID, "detail.model.unknown"));
         Evaluation e = new Evaluation();
         e.setMetric(body.metric());
         e.setValue(body.value());

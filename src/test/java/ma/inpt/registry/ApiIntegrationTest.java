@@ -187,8 +187,8 @@ class ApiIntegrationTest extends ApiTestSupport {
         assertThat(createEvaluation(author, model, "accuracy", 0.95).status()).isEqualTo(201);
 
         assertThat(delete("/users/" + owner).status()).isEqualTo(200);
-        assertThat(get("/models/" + model).body()).isEqualTo("{\"error\":\"RESOURCE_NOT_FOUND\"}");
-        assertThat(get("/models/" + model + "/evaluations").body()).isEqualTo("{\"error\":\"RESOURCE_NOT_FOUND\"}");
+        assertThat((String) get("/models/" + model).json("$.error")).isEqualTo("RESOURCE_NOT_FOUND");
+        assertThat((String) get("/models/" + model + "/evaluations").json("$.error")).isEqualTo("RESOURCE_NOT_FOUND");
         assertThat((Integer) get("/evaluations").json("$.total")).isEqualTo(0);
         assertThat((Integer) get("/tags").json("$.total")).isEqualTo(0);
     }
@@ -234,6 +234,31 @@ class ApiIntegrationTest extends ApiTestSupport {
                 .isEqualTo("BODY_NOT_VALID");
         assertThat(error(post("/evaluations", body.formatted(author, model, "valid", "c".repeat(501))), 400))
                 .isEqualTo("BODY_NOT_VALID");
+    }
+
+    @Test
+    void errorMessagesFollowAcceptLanguage() throws Exception {
+        String bad = "{\"metric\":\"accuracy\",\"value\":1.5,\"author\":\"" + "a".repeat(24)
+                + "\",\"model\":\"" + "b".repeat(24) + "\"}";
+        var en = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/evaluations")
+                .contentType("application/json").header("Accept-Language", "en").content(bad)).andReturn().getResponse();
+        var fr = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/evaluations")
+                .contentType("application/json").header("Accept-Language", "fr-FR").content(bad)).andReturn().getResponse();
+        en.setCharacterEncoding("UTF-8");
+        fr.setCharacterEncoding("UTF-8");
+        assertThat(en.getStatus()).isEqualTo(400);
+        assertThat(fr.getStatus()).isEqualTo(400);
+        assertThat(en.getContentAsString()).contains("BODY_NOT_VALID", "request body", "value must be between 0 and 1");
+        assertThat(fr.getContentAsString()).contains("BODY_NOT_VALID", "corps de la requête", "value doit être entre 0 et 1");
+
+        var frId = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/users/123")
+                .header("Accept-Language", "fr")).andReturn().getResponse();
+        frId.setCharacterEncoding("UTF-8");
+        assertThat(frId.getContentAsString()).contains("PARAMS_NOT_VALID", "Identifiant « 123 » invalide");
+        // langue non geree : anglais par defaut
+        var de = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/unknown")
+                .header("Accept-Language", "de")).andReturn().getResponse();
+        assertThat(de.getContentAsString()).contains("The requested path does not exist");
     }
 
     @Test

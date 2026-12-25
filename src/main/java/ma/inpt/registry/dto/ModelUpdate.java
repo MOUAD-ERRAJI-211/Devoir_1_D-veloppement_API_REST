@@ -17,14 +17,14 @@ public record ModelUpdate(
         @Size(min = 3, max = 50) String name,
         @Size(min = 6, max = 1000) String description,
         @Pattern(regexp = Rules.FRAMEWORK,
-                message = "framework must be pytorch, tensorflow, sklearn, xgboost or other") String framework,
-        @Pattern(regexp = Rules.VERSION, message = "version must look like 1.0.0") String version,
+                message = "{validation.framework}") String framework,
+        @Pattern(regexp = Rules.VERSION, message = "{validation.version}") String version,
         @Size(min = 6, max = 200) String artifactUrl,
         @Min(0) Integer downloads,
         List<@NotNull @Size(min = 1, max = 50) String> tags) {
 
     @JsonIgnore
-    @AssertTrue(message = "artifactUrl must be a valid http(s) url")
+    @AssertTrue(message = "{validation.artifactUrl}")
     public boolean isArtifactUrlValid() {
         return Rules.isUrl(artifactUrl);
     }

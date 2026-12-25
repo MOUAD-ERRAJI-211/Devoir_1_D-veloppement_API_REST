@@ -39,14 +39,14 @@ public final class Paging {
 
     private static void check(int page, int limit) {
         if (page < 0 || limit < MIN_LIMIT || limit > MAX_LIMIT) {
-            throw new ApiException(ErrorCode.PARAMS_NOT_VALID, "page must be >= 0 and limit between 5 and 50");
+            throw new ApiException(ErrorCode.PARAMS_NOT_VALID, "detail.paging", MIN_LIMIT, MAX_LIMIT);
         }
     }
 
     /** Un id de l'URL doit faire 24 caracteres hexadecimaux, sinon PARAMS_NOT_VALID. */
     public static void checkId(String id) {
         if (!Ids.isValid(id)) {
-            throw new ApiException(ErrorCode.PARAMS_NOT_VALID, "invalid id '" + id + "'");
+            throw new ApiException(ErrorCode.PARAMS_NOT_VALID, "detail.id.invalid", id);
         }
     }
 }

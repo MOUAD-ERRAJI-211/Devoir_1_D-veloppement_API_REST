@@ -13,7 +13,7 @@ import java.time.LocalDate;
  * Il n'y a pas de champ email : une cle "email" est inconnue, donc rejetee (BODY_NOT_VALID).
  */
 public record UserUpdate(
-        @Pattern(regexp = Rules.TITLE, message = "title must be mr, miss, dr or empty") String title,
+        @Pattern(regexp = Rules.TITLE, message = "{validation.title}") String title,
         @Size(min = 2, max = 50) String firstName,
         @Size(min = 2, max = 50) String lastName,
         @Size(min = 2, max = 100) String organization,
@@ -23,13 +23,13 @@ public record UserUpdate(
         @Valid LocationDto location) {
 
     @JsonIgnore
-    @AssertTrue(message = "dateOfBirth must be between 1900-01-01 and today")
+    @AssertTrue(message = "{validation.dateOfBirth}")
     public boolean isDateOfBirthValid() {
         return Rules.isBirthDate(dateOfBirth);
     }
 
     @JsonIgnore
-    @AssertTrue(message = "picture must be a valid http(s) url")
+    @AssertTrue(message = "{validation.picture}")
     public boolean isPictureValid() {
         return Rules.isUrl(picture);
     }

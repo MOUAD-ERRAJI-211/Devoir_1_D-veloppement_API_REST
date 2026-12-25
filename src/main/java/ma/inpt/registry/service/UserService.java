@@ -41,7 +41,7 @@ public class UserService {
     @Transactional
     public UserFull create(UserCreate body) {
         if (userRepository.existsByEmail(body.email())) {
-            throw new ApiException(ErrorCode.BODY_NOT_VALID, "email already used");
+            throw new ApiException(ErrorCode.BODY_NOT_VALID, "detail.email.used");
         }
         User user = new User();
         user.setTitle(body.title() == null ? "" : body.title());

@@ -13,7 +13,7 @@ import java.time.LocalDate;
 
 /** Corps de POST /users : firstName, lastName et email sont obligatoires. */
 public record UserCreate(
-        @Pattern(regexp = Rules.TITLE, message = "title must be mr, miss, dr or empty") String title,
+        @Pattern(regexp = Rules.TITLE, message = "{validation.title}") String title,
         @NotNull @Size(min = 2, max = 50) String firstName,
         @NotNull @Size(min = 2, max = 50) String lastName,
         @NotBlank @Email String email,
@@ -24,13 +24,13 @@ public record UserCreate(
         @Valid LocationDto location) {
 
     @JsonIgnore
-    @AssertTrue(message = "dateOfBirth must be between 1900-01-01 and today")
+    @AssertTrue(message = "{validation.dateOfBirth}")
     public boolean isDateOfBirthValid() {
         return Rules.isBirthDate(dateOfBirth);
     }
 
     @JsonIgnore
-    @AssertTrue(message = "picture must be a valid http(s) url")
+    @AssertTrue(message = "{validation.picture}")
     public boolean isPictureValid() {
         return Rules.isUrl(picture);
     }

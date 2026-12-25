@@ -14,7 +14,8 @@ API REST permettant aux data scientists de publier leurs modèles de Machine Lea
 | Persistance | Spring Data JPA (Hibernate), base H2 en mémoire (`jdbc:h2:mem:registrydb`) |
 | Validation | Jakarta Bean Validation (`@Valid`, `@Size`, `@Pattern`, `@AssertTrue`...) |
 | Documentation | springdoc-openapi : Swagger UI sur `/docs` |
-| Tests | JUnit 5 + MockMvc (12 tests), collection Postman (31 requêtes) |
+| Tests | JUnit 5 + MockMvc (13 tests), collection Postman (35 requêtes) |
+| Internationalisation | `MessageSource` + `messages.properties` (anglais) / `messages_fr.properties` (français), selon `Accept-Language` |
 | Build | Maven (wrapper `mvnw`) |
 
 ## Architecture
@@ -49,11 +50,11 @@ Au démarrage, 3 utilisateurs et 4 modèles de démonstration sont insérés (`a
 ## Tests
 
 ```bash
-./mvnw test                   # 12 tests JUnit / MockMvc
+./mvnw test                   # 13 tests JUnit / MockMvc
 npx newman run postman/ML_Model_Registry.postman_collection.json -e postman/Local.postman_environment.json
 ```
 
-Dans Postman : importer `postman/ML_Model_Registry.postman_collection.json` et `postman/Local.postman_environment.json`, choisir l'environnement **Local**, puis exécuter les dossiers 1 à 6 dans l'ordre. Le dossier 7 (SERVER_ERROR) demande d'abord `DROP TABLE EVALUATIONS;` dans la console H2.
+Dans Postman : importer `postman/ML_Model_Registry.postman_collection.json` et `postman/Local.postman_environment.json`, choisir l'environnement **Local**, puis exécuter les dossiers 1 à 6 dans l'ordre, puis le dossier 8 (internationalisation). Le dossier 7 (SERVER_ERROR) demande d'abord `DROP TABLE EVALUATIONS;` dans la console H2.
 
 ## Opérations
 
@@ -82,7 +83,12 @@ Pagination : `page` commence à 0, `limit` entre 5 et 50 (20 par défaut).
 
 ## Erreurs
 
-Toutes les erreurs ont le même format : `{"error": "CODE"}` (avec parfois un champ `detail`).
+Toutes les erreurs ont le même format : `{"error": "CODE", "message": "...", "detail": ...}`. `error` est un code stable ; `message` et `detail` sont traduits selon l'en-tête `Accept-Language` (anglais par défaut, français avec `Accept-Language: fr`). Les textes sont dans `src/main/resources/messages*.properties`.
+
+```bash
+curl -H "Accept-Language: fr" http://localhost:8080/users/123
+# {"error":"PARAMS_NOT_VALID","message":"Le format d’un paramètre d’URL est invalide.","detail":"Identifiant « 123 » invalide : 24 caractères hexadécimaux attendus."}
+```
 
 | Code | HTTP | Cas |
 |---|---|---|
