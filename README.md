@@ -1,201 +1,97 @@
-# Registre de modèles de Machine Learning
+# Devoir 1 - API REST : registre de modèles de Machine Learning
 
-Projet universitaire : API REST permettant de publier des modèles de Machine Learning, de les classer par tags et d'enregistrer leurs évaluations. Le contrat de l'API suit le sujet **Développement d'APIs et SDLC, 2026-2027**.
+API REST permettant aux data scientists de publier leurs modèles de Machine Learning, de les classer par tags et d'enregistrer les résultats de leurs évaluations.
 
-## Technologies et architecture
+- **Binôme :** Mouad Erraji, Abdelaziz Lahder (Master Data et IA, INPT, 2026-2027)
+- **Module :** Développement d'APIs et SDLC (Prof. Driss Allaki)
+- **Rapport :** [`REST_API_ERRAJI_LAHDER.pdf`](REST_API_ERRAJI_LAHDER.pdf)
 
-- Python, FastAPI et Pydantic pour l'API HTTP et la validation.
-- SQLAlchemy ORM et SQLite pour les données relationnelles.
-- Pytest et FastAPI TestClient pour les tests automatisés.
-- Postman pour les scénarios HTTP manuels.
+## Technologies
 
-Les routes sont séparées par ressource dans `app/routers/`. `app/models.py` définit les tables et relations, `app/schemas.py` valide les entrées, `app/serializers.py` compose les réponses publiques, `app/utils.py` fournit pagination et vérification des identifiants, et `app/errors.py` uniformise les erreurs. `app/main.py` assemble l'application et crée les tables si elles n'existent pas.
+| Rôle | Choix |
+|---|---|
+| Langage / framework | Java 17, Spring Boot 4.2.1 (Spring Web MVC) |
+| Persistance | Spring Data JPA (Hibernate), base H2 en mémoire (`jdbc:h2:mem:registrydb`) |
+| Validation | Jakarta Bean Validation (`@Valid`, `@Size`, `@Pattern`, `@AssertTrue`...) |
+| Documentation | springdoc-openapi : Swagger UI sur `/docs` |
+| Tests | JUnit 5 + MockMvc (12 tests), collection Postman (31 requêtes) |
+| Build | Maven (wrapper `mvnw`) |
 
-Les identifiants sont générés côté serveur sous forme de 24 caractères hexadécimaux. Les dates de publication et d'inscription sont générées côté serveur en UTC. SQLite a ses clés étrangères activées afin que les suppressions en cascade fonctionnent.
+## Architecture
 
-## Installation sous Windows
-
-Dans PowerShell, depuis le dossier du projet :
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+```
+src/main/java/ma/inpt/registry
+├── model/        entités JPA : User, Location, MlModel, Evaluation, Ids (id 24 hexa, dates)
+├── dao/          repositories Spring Data : UserRepository, MlModelRepository, EvaluationRepository
+├── dto/          corps de requête validés (UserCreate, ModelUpdate...) et vues JSON (Views)
+├── service/      logique métier + transactions : UserService, ModelService, EvaluationService
+├── controller/   contrôleurs REST : /users, /models, /tags, /evaluations
+├── error/        ErrorCode, ApiException, GlobalExceptionHandler ({"error": "CODE"})
+└── config/       DataSeeder (données de démo), OpenApiConfig (Swagger)
 ```
 
-Si PowerShell bloque l'activation du script, exécuter directement les programmes de l'environnement :
+## Lancer le projet
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+Prérequis : JDK 17 (la variable `JAVA_HOME` doit pointer vers le JDK 17).
+
+```bash
+./mvnw spring-boot:run        # Windows : mvnw.cmd spring-boot:run
 ```
 
-## Base de données et démarrage
+| URL | Contenu |
+|---|---|
+| http://localhost:8080/ | vérification rapide (`{"message": "ML Model Registry API"}`) |
+| http://localhost:8080/docs | Swagger UI (les 18 opérations) |
+| http://localhost:8080/h2-console | console H2 (`jdbc:h2:mem:registrydb`, utilisateur `sa`, sans mot de passe) |
 
-Par défaut, SQLite utilise `registry.db` dans le dossier courant. Le démarrage de l'application crée les tables manquantes automatiquement. Pour choisir une autre base, définir `DATABASE_URL` avant de lancer Uvicorn, par exemple :
-
-```powershell
-$env:DATABASE_URL = "sqlite:///./registry.db"
-python -m uvicorn app.main:app --reload
-```
-
-Pour remplir la base de démonstration :
-
-```powershell
-python seed.py
-```
-
-**Attention :** `seed.py` supprime les tables et recrée la base de démonstration. Ne l'exécutez pas si `registry.db` contient des données à conserver. Les tests, eux, utilisent une base SQLite en mémoire isolée et ne réinitialisent pas la base de développement.
-
-L'API est disponible à `http://127.0.0.1:8000` et Swagger à `http://127.0.0.1:8000/docs`.
-
-## Contrat et endpoints
-
-Les routes utilisent des noms de ressources au pluriel. Les listes sont triées par date décroissante, sauf `/tags` qui renvoie les noms par ordre alphabétique. Les codes de succès sont `200` pour lecture, modification ou suppression, et `201` pour création.
-
-| Méthode | Route | Description |
-|---|---|---|
-| GET | `/users` | Liste paginée d'utilisateurs en User Preview |
-| GET | `/users/{user_id}` | Détail complet d'un utilisateur |
-| POST | `/users` | Création d'un utilisateur |
-| PATCH | `/users/{user_id}` | Modification partielle ; email interdit |
-| DELETE | `/users/{user_id}` | Suppression d'un utilisateur |
-| GET | `/users/{user_id}/models` | Modèles appartenant à un utilisateur |
-| GET | `/models` | Liste paginée de modèles en Model Preview |
-| GET | `/models/{model_id}` | Détail complet d'un modèle |
-| POST | `/models` | Création d'un modèle |
-| PATCH | `/models/{model_id}` | Modification partielle ; owner interdit |
-| DELETE | `/models/{model_id}` | Suppression d'un modèle |
-| GET | `/tags` | Liste paginée des tags |
-| GET | `/tags/{tag}/models` | Modèles correspondant à un tag |
-| GET | `/evaluations` | Liste paginée d'évaluations |
-| GET | `/models/{model_id}/evaluations` | Évaluations d'un modèle |
-| GET | `/users/{user_id}/evaluations` | Évaluations publiées par un utilisateur |
-| POST | `/evaluations` | Création d'une évaluation |
-| DELETE | `/evaluations/{evaluation_id}` | Suppression d'une évaluation |
-
-### Objets et validation
-
-Les clés inconnues sont refusées. `title` accepte `mr`, `miss`, `dr` ou la chaîne vide. Les noms d'utilisateur ont une longueur de 2 à 50 caractères, l'email doit être valide et unique, et les champs optionnels d'utilisateur respectent les formats définis dans les schémas.
-
-Un modèle exige `name` (3-50 caractères), `framework` (`pytorch`, `tensorflow`, `sklearn`, `xgboost` ou `other`), `version` au format `x.y.z` et un `owner` existant. `description` (6-1000 caractères), `artifactUrl`, `downloads` (par défaut `0`) et `tags` (par défaut `[]`) suivent les contraintes de `ModelCreate`. Les tags sont normalisés en minuscules sans doublons.
-
-Une évaluation exige `metric`, `value`, `author` et `model`. Les métriques permises sont `accuracy`, `f1`, `auc`, `rmse` et `mae`. Les trois premières acceptent une valeur de 0 à 1 inclus ; `rmse` et `mae` acceptent toute valeur positive ou nulle. `datasetName` (2-100 caractères) et `comment` (2-500 caractères) sont optionnels et valent `null` par défaut. `author` et `model` doivent être des identifiants au format du projet et référencer des ressources existantes. L'id et `publishDate` sont générés automatiquement.
-
-Les réponses d'évaluation contiennent `id`, `metric`, `value`, `datasetName`, `comment`, `author` (User Preview), `model` (son identifiant) et `publishDate` au format ISO 8601 UTC.
-
-### Pagination
-
-Les endpoints de liste acceptent `page` (index à partir de 0, défaut `0`) et `limit` (défaut `20`, de `5` à `50`). Le total est calculé après filtrage et avant pagination ; les lignes sont récupérées par la base de données.
-
-```json
-{
-  "data": [],
-  "total": 0,
-  "page": 0,
-  "limit": 20
-}
-```
-
-### Exemple de création d'une évaluation
-
-Remplacer les valeurs d'identifiant par celles retournées par les créations d'utilisateur et de modèle :
-
-```http
-POST /evaluations
-Content-Type: application/json
-```
-
-```json
-{
-  "metric": "accuracy",
-  "value": 0.95,
-  "datasetName": "Test Dataset",
-  "comment": "Good performance",
-  "author": "0123456789abcdef01234567",
-  "model": "89abcdef0123456701234567"
-}
-```
-
-Exemple de réponse `201 Created` :
-
-```json
-{
-  "id": "fedcba987654321001234567",
-  "metric": "accuracy",
-  "value": 0.95,
-  "datasetName": "Test Dataset",
-  "comment": "Good performance",
-  "author": {
-    "id": "0123456789abcdef01234567",
-    "title": "",
-    "firstName": "Ahmed",
-    "lastName": "Alami",
-    "picture": null
-  },
-  "model": "89abcdef0123456701234567",
-  "publishDate": "2026-12-13T16:00:00.000Z"
-}
-```
-
-### Gestion des erreurs
-
-Toutes les erreurs suivent le format `{"error": "CODE"}` ; un champ `detail` peut apporter une précision sans divulguer d'informations internes.
-
-| Code | HTTP | Exemple |
-|---|---:|---|
-| `PARAMS_NOT_VALID` | 400 | Identifiant du chemin mal formé ou pagination invalide |
-| `BODY_NOT_VALID` | 400 | Corps manquant/invalide, métrique ou valeur hors limites, clé interdite, auteur/modèle référencé inexistant |
-| `RESOURCE_NOT_FOUND` | 404 | Identifiant bien formé mais ressource absente |
-| `PATH_NOT_FOUND` | 404 | Route inexistante ; une méthode non autorisée renvoie également ce code avec HTTP 405 |
-| `SERVER_ERROR` | 500 | Erreur inattendue, journalisée côté serveur sans trace exposée au client |
-
-Les identifiants d'URL sont validés avant accès à la base. Pour la création, les références `author` et `model` se trouvent dans le corps : leur absence en base est donc signalée comme `BODY_NOT_VALID`.
-
-### Relations, suppressions et choix REST
-
-`GET` est sûr et idempotent ; `POST` crée une ressource et renvoie `201` ; `PATCH` ne modifie que les champs fournis ; `DELETE` est idempotent quant à l'effet, et renvoie `RESOURCE_NOT_FOUND` si la ressource a déjà disparu. Les champs email et owner ne sont pas modifiables par PATCH.
-
-La suppression d'un utilisateur supprime ses modèles et évaluations, ainsi que les évaluations attachées à ses modèles. Ce choix évite de conserver des références dont l'User Preview obligatoire ne pourrait plus être sérialisé. La suppression d'un modèle supprime également ses évaluations. Les relations SQLAlchemy et clés étrangères SQLite appliquent ces cascades.
+Au démarrage, 3 utilisateurs et 4 modèles de démonstration sont insérés (`app.seed.enabled=true`).
 
 ## Tests
 
-Installer les dépendances, puis exécuter :
-
-```powershell
-python -m pytest -q
+```bash
+./mvnw test                   # 12 tests JUnit / MockMvc
+npx newman run postman/ML_Model_Registry.postman_collection.json -e postman/Local.postman_environment.json
 ```
 
-Les tests couvrent les 18 opérations, les représentations, les filtres, pagination, validations, erreurs, relations et suppressions en cascade. Le fixture remplace la connexion par une base SQLite en mémoire et supprime ses tables à la fin ; il ne touche jamais `registry.db`.
+Dans Postman : importer `postman/ML_Model_Registry.postman_collection.json` et `postman/Local.postman_environment.json`, choisir l'environnement **Local**, puis exécuter les dossiers 1 à 6 dans l'ordre. Le dossier 7 (SERVER_ERROR) demande d'abord `DROP TABLE EVALUATIONS;` dans la console H2.
 
-## Postman
+## Opérations
 
-Importer `postman/ML_Model_Registry.postman_collection.json` et `postman/Local.postman_environment.json` dans Postman, puis sélectionner l'environnement `Local`. Il définit `baseUrl` ; la collection enregistre automatiquement `userId`, `modelId`, `evaluationId` et l'identifiant du modèle de démonstration en cascade pendant les requêtes de création.
+| Ressource | Verbe et chemin | Réponse |
+|---|---|---|
+| Utilisateurs | `GET /users?page=&limit=` | List de User Preview, tri par date d'inscription |
+| | `GET /users/{id}` | User Full |
+| | `POST /users` | 201 + User Full (firstName, lastName, email obligatoires) |
+| | `PATCH /users/{id}` | User Full mis à jour (email interdit) |
+| | `DELETE /users/{id}` | `{"id"}` ; ses modèles et évaluations sont supprimés (cascade) |
+| Modèles | `GET /models` | List de Model Preview, tri par date de publication |
+| | `GET /users/{id}/models` | modèles d'un utilisateur |
+| | `GET /tags/{tag}/models` | modèles d'un tag |
+| | `GET /models/{id}` | Model |
+| | `POST /models` | 201 + Model (owner, name, framework, version obligatoires) |
+| | `PATCH /models/{id}` | Model mis à jour (owner interdit) |
+| | `DELETE /models/{id}` | `{"id"}` ; ses évaluations sont supprimées |
+| Évaluations | `GET /evaluations` | List d'Evaluation, tri par date de création |
+| | `GET /models/{id}/evaluations` | évaluations d'un modèle |
+| | `GET /users/{id}/evaluations` | évaluations publiées par un utilisateur |
+| | `POST /evaluations` | 201 + Evaluation (author, model, metric, value obligatoires) |
+| | `DELETE /evaluations/{id}` | `{"id"}` |
+| Tags | `GET /tags` | List de chaînes |
 
-Exécuter les dossiers dans l'ordre prévu (Users, Models, Evaluations, Tags, Cascade et erreurs) afin de créer les ressources avant de les utiliser. Les requêtes d'erreur vérifient les codes HTTP et les codes applicatifs. Il n'existe pas de moyen API normal de provoquer une panne interne sans injection artificielle ; le test pytest simule une exception inattendue pour confirmer `SERVER_ERROR` et l'absence de détails internes dans la réponse.
+Pagination : `page` commence à 0, `limit` entre 5 et 50 (20 par défaut).
 
-## Structure du dépôt
+## Erreurs
 
-```text
-app/
-  main.py
-  database.py
-  models.py
-  schemas.py
-  serializers.py
-  errors.py
-  utils.py
-  routers/
-    users.py
-    ml_models.py
-    tags.py
-    evaluations.py
-tests/
-  conftest.py
-  test_api.py
-postman/
-  ML_Model_Registry.postman_collection.json
-  Local.postman_environment.json
-seed.py
-requirements.txt
-```
+Toutes les erreurs ont le même format : `{"error": "CODE"}` (avec parfois un champ `detail`).
+
+| Code | HTTP | Cas |
+|---|---|---|
+| `PARAMS_NOT_VALID` | 400 | id de l'URL qui n'a pas 24 caractères hexadécimaux, `page`/`limit` invalides |
+| `BODY_NOT_VALID` | 400 | JSON mal formé, clé inconnue (email/owner en modification), contrainte non respectée, référence inexistante |
+| `RESOURCE_NOT_FOUND` | 404 | id valide mais absent |
+| `PATH_NOT_FOUND` | 404 | chemin inconnu (405 si le chemin existe avec un autre verbe) |
+| `SERVER_ERROR` | 500 | exception inattendue (journalisée côté serveur, sans détail pour le client) |
+
+## Historique
+
+La première version de ce dépôt était écrite en Python (FastAPI). Elle reste disponible dans l'historique git ; la version actuelle a été réécrite en Spring Boot avec le même contrat d'API.

@@ -1,226 +1,1167 @@
 {
   "info": {
-    "_postman_id": "d6afef44-1f91-4d86-b14b-751a199310dd",
-    "name": "ML Model Registry",
-    "description": "Scénarios d'intégration pour les 18 opérations de l'API. Exécuter les dossiers dans l'ordre, avec l'environnement Local.",
+    "_postman_id": "6941f7cc-039f-4330-84e2-45d952f5d918",
+    "name": "ML Model Registry (Spring Boot)",
+    "description": "Devoir 1 - Mouad Erraji, Abdelaziz Lahder. Executer les dossiers 1 a 6 dans l'ordre avec l'environnement Local.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
-    { "key": "userId", "value": "" },
-    { "key": "modelId", "value": "" },
-    { "key": "cascadeModelId", "value": "" },
-    { "key": "evaluationId", "value": "" }
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// recupere un utilisateur des donnees de demonstration (pour le test 6.4)",
+          "if (!pm.environment.get('seedUserId')) {",
+          "  pm.sendRequest(pm.environment.get('baseUrl') + '/users?limit=5', (e, r) => { if (!e) pm.environment.set('seedUserId', r.json().data[0].id); });",
+          "}"
+        ]
+      }
+    }
   ],
   "item": [
     {
-      "name": "Users",
+      "name": "1. Utilisateurs",
       "item": [
         {
-          "name": "Create user",
+          "name": "1.1 Creer un utilisateur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('id = 24 hexa', () => pm.expect(body.id).to.match(/^[0-9a-f]{24}$/));",
+                  "pm.environment.set('userId', body.id);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"title\":\"mr\",\"firstName\":\"Ahmed\",\"lastName\":\"Alami\",\"email\":\"ahmed.{{$guid}}@example.com\"}" },
-            "url": "{{baseUrl}}/users"
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"mr\",\n  \"firstName\": \"Ahmed\",\n  \"lastName\": \"Alami\",\n  \"email\": \"ahmed.alami@example.com\",\n  \"organization\": \"INPT\",\n  \"dateOfBirth\": \"2001-05-20\",\n  \"phone\": \"0611223344\",\n  \"picture\": \"https://randomuser.me/api/portraits/men/32.jpg\",\n  \"location\": {\n    \"street\": \"Avenue Allal Al Fassi\",\n    \"city\": \"Rabat\",\n    \"state\": \"Rabat-Sale\",\n    \"country\": \"Maroc\",\n    \"timezone\": \"+1:00\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Created', () => pm.response.to.have.status(201));", "const body = pm.response.json();", "pm.expect(body.id).to.match(/^[0-9a-f]{24}$/);", "pm.environment.set('userId', body.id);"] } }]
+          "response": []
         },
         {
-          "name": "List users",
-          "request": { "method": "GET", "url": "{{baseUrl}}/users?page=0&limit=20" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Paginated list', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json()).to.have.keys('data', 'total', 'page', 'limit');"] } }]
+          "name": "1.2 Lister les utilisateurs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('structure List', () => pm.expect(pm.response.json()).to.have.keys('data','total','page','limit'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?page=0&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
         },
         {
-          "name": "Get user",
-          "request": { "method": "GET", "url": "{{baseUrl}}/users/{{userId}}" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('User detail', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().id).to.eql(pm.environment.get('userId'));"] } }]
+          "name": "1.3 Consulter un utilisateur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('User Full', () => pm.expect(pm.response.json()).to.include.keys('email','organization','location','registerDate'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
         },
         {
-          "name": "Update user",
+          "name": "1.4 Modifier un utilisateur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('organization modifiee', () => pm.expect(pm.response.json().organization).to.eql('INPT Rabat'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"organization\":\"INPT\"}" },
-            "url": "{{baseUrl}}/users/{{userId}}"
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organization\": \"INPT Rabat\",\n  \"phone\": \"0699887766\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Updated user', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().organization).to.eql('INPT');"] } }]
+          "response": []
         }
       ]
     },
     {
-      "name": "Models",
+      "name": "2. Modeles ML",
       "item": [
         {
-          "name": "Create model",
+          "name": "2.1 Creer un modele",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('modelId', body.id);",
+                  "pm.test('owner = User Preview', () => pm.expect(body.owner.id).to.eql(pm.environment.get('userId')));",
+                  "pm.test('tags normalises', () => pm.expect(body.tags).to.eql(['nlp','ner']));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"name\":\"registry-demo\",\"description\":\"Model for API integration tests\",\"framework\":\"sklearn\",\"version\":\"1.0.0\",\"owner\":\"{{userId}}\",\"tags\":[\"nlp\",\"classification\"]}" },
-            "url": "{{baseUrl}}/models"
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/models",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"bert-darija-ner\",\n  \"description\": \"Reconnaissance d'entites nommees en darija marocaine avec BERT\",\n  \"framework\": \"pytorch\",\n  \"version\": \"1.0.0\",\n  \"artifactUrl\": \"https://storage.example.com/models/bert-darija-ner.bin\",\n  \"tags\": [\n    \"NLP\",\n    \"ner\"\n  ],\n  \"owner\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Created model', () => pm.response.to.have.status(201));", "const body = pm.response.json();", "pm.environment.set('modelId', body.id);", "pm.expect(body.owner.id).to.eql(pm.environment.get('userId'));"] } }]
+          "response": []
         },
         {
-          "name": "List models by user",
-          "request": { "method": "GET", "url": "{{baseUrl}}/users/{{userId}}/models" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('User models list', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().data[0].id).to.eql(pm.environment.get('modelId'));"] } }]
+          "name": "2.2 Lister les modeles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('plus recent en premier', () => pm.expect(pm.response.json().data[0].id).to.eql(pm.environment.get('modelId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models?page=0&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
         },
         {
-          "name": "List models",
-          "request": { "method": "GET", "url": "{{baseUrl}}/models?page=0&limit=20" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Model list', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().data).to.be.an('array');"] } }]
+          "name": "2.3 Consulter un modele",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Model complet', () => pm.expect(pm.response.json()).to.include.keys('artifactUrl','owner'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models/{{modelId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models",
+                "{{modelId}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
         },
         {
-          "name": "List models by tag",
-          "request": { "method": "GET", "url": "{{baseUrl}}/tags/nlp/models" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Models by tag', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().data[0].id).to.eql(pm.environment.get('modelId'));"] } }]
-        },
-        {
-          "name": "Get model",
-          "request": { "method": "GET", "url": "{{baseUrl}}/models/{{modelId}}" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Model detail', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().id).to.eql(pm.environment.get('modelId'));"] } }]
-        },
-        {
-          "name": "Update model",
+          "name": "2.4 Modifier un modele",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('version modifiee', () => pm.expect(pm.response.json().version).to.eql('1.1.0'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"downloads\":12}" },
-            "url": "{{baseUrl}}/models/{{modelId}}"
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/models/{{modelId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models",
+                "{{modelId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"1.1.0\",\n  \"downloads\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Updated model', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().downloads).to.eql(12);"] } }]
+          "response": []
         },
         {
-          "name": "Create model for cascade test",
+          "name": "2.5 Modeles d'un utilisateur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('modele de l utilisateur', () => pm.expect(pm.response.json().data[0].id).to.eql(pm.environment.get('modelId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userId}}/models",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userId}}",
+                "models"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "2.6 Creer un modele (test de cascade)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('cascadeModelId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"name\":\"cascade-demo\",\"framework\":\"sklearn\",\"version\":\"1.0.0\",\"owner\":\"{{userId}}\",\"tags\":[\"cascade\"]}" },
-            "url": "{{baseUrl}}/models"
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/models",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"cascade-demo\",\n  \"framework\": \"sklearn\",\n  \"version\": \"1.0.0\",\n  \"tags\": [\n    \"cascade\"\n  ],\n  \"owner\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Created cascade model', () => pm.response.to.have.status(201));", "pm.environment.set('cascadeModelId', pm.response.json().id);"] } }]
+          "response": []
         }
       ]
     },
     {
-      "name": "Evaluations",
+      "name": "3. Tags",
       "item": [
         {
-          "name": "Create evaluation",
+          "name": "3.1 Lister les tags",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('contient nlp', () => pm.expect(pm.response.json().data).to.include('nlp'));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"metric\":\"accuracy\",\"value\":0.95,\"datasetName\":\"Test Dataset\",\"comment\":\"Good performance\",\"author\":\"{{userId}}\",\"model\":\"{{modelId}}\"}" },
-            "url": "{{baseUrl}}/evaluations"
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tags?page=0&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tags"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": ""
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Created evaluation', () => pm.response.to.have.status(201));", "const body = pm.response.json();", "pm.environment.set('evaluationId', body.id);", "pm.expect(body.author.id).to.eql(pm.environment.get('userId'));", "pm.expect(body.model).to.eql(pm.environment.get('modelId'));", "pm.expect(body.publishDate).to.match(/Z$/);"] } }]
+          "response": []
         },
         {
-          "name": "List evaluations",
-          "request": { "method": "GET", "url": "{{baseUrl}}/evaluations?page=0&limit=20" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Evaluation list', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json()).to.have.keys('data', 'total', 'page', 'limit');"] } }]
-        },
-        {
-          "name": "List evaluations by model",
-          "request": { "method": "GET", "url": "{{baseUrl}}/models/{{modelId}}/evaluations" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Model evaluations', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().data[0].model).to.eql(pm.environment.get('modelId'));"] } }]
-        },
-        {
-          "name": "List evaluations by user",
-          "request": { "method": "GET", "url": "{{baseUrl}}/users/{{userId}}/evaluations" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('User evaluations', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().data[0].author.id).to.eql(pm.environment.get('userId'));"] } }]
-        },
-        {
-          "name": "Delete evaluation",
-          "request": { "method": "DELETE", "url": "{{baseUrl}}/evaluations/{{evaluationId}}" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Deleted evaluation', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().id).to.eql(pm.environment.get('evaluationId'));"] } }]
-        },
-        {
-          "name": "Create evaluation for cascade test",
+          "name": "3.2 Modeles d'un tag",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('tous ont le tag nlp', () => pm.response.json().data.forEach(m => pm.expect(m.tags).to.include('nlp')));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"metric\":\"rmse\",\"value\":0.25,\"author\":\"{{userId}}\",\"model\":\"{{cascadeModelId}}\"}" },
-            "url": "{{baseUrl}}/evaluations"
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tags/nlp/models",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tags",
+                "nlp",
+                "models"
+              ]
+            },
+            "description": ""
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Created cascade evaluation', () => pm.response.to.have.status(201));", "const body = pm.response.json();", "pm.environment.set('evaluationId', body.id);", "pm.expect(body.datasetName).to.eql(null);"] } }]
+          "response": []
         }
       ]
     },
     {
-      "name": "Tags",
+      "name": "4. Evaluations",
       "item": [
         {
-          "name": "List tags",
-          "request": { "method": "GET", "url": "{{baseUrl}}/tags?page=0&limit=20" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Tag list', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().data).to.be.an('array');"] } }]
-        }
-      ]
-    },
-    {
-      "name": "Cascade and errors",
-      "item": [
-        {
-          "name": "Delete model",
-          "request": { "method": "DELETE", "url": "{{baseUrl}}/models/{{modelId}}" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Deleted model', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().id).to.eql(pm.environment.get('modelId'));"] } }]
-        },
-        {
-          "name": "Get deleted model",
-          "request": { "method": "GET", "url": "{{baseUrl}}/models/{{modelId}}" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Deleted model is missing', () => pm.response.to.have.status(404));", "pm.expect(pm.response.json().error).to.eql('RESOURCE_NOT_FOUND');"] } }]
-        },
-        {
-          "name": "Get cascade-deleted evaluation",
-          "request": { "method": "GET", "url": "{{baseUrl}}/evaluations" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Evaluation list is available', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.data.some(item => item.id === pm.environment.get('evaluationId'))).to.eql(false);"] } }]
-        },
-        {
-          "name": "Delete user (cascade)",
-          "request": { "method": "DELETE", "url": "{{baseUrl}}/users/{{userId}}" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Deleted user', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().id).to.eql(pm.environment.get('userId'));"] } }]
-        },
-        {
-          "name": "Get cascade-deleted model",
-          "request": { "method": "GET", "url": "{{baseUrl}}/models/{{cascadeModelId}}" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Cascade removed owned model', () => pm.response.to.have.status(404));", "pm.expect(pm.response.json().error).to.eql('RESOURCE_NOT_FOUND');"] } }]
-        },
-        {
-          "name": "Invalid path parameter",
-          "request": { "method": "GET", "url": "{{baseUrl}}/users/123" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Invalid path ID', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('PARAMS_NOT_VALID');"] } }]
-        },
-        {
-          "name": "Missing resource",
-          "request": { "method": "GET", "url": "{{baseUrl}}/models/aaaaaaaaaaaaaaaaaaaaaaaa" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Missing model', () => pm.response.to.have.status(404));", "pm.expect(pm.response.json().error).to.eql('RESOURCE_NOT_FOUND');"] } }]
-        },
-        {
-          "name": "Invalid evaluation body",
+          "name": "4.1 Creer une evaluation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('evaluationId', body.id);",
+                  "pm.test('author = User Preview, model = id', () => { pm.expect(body.author.id).to.eql(pm.environment.get('userId')); pm.expect(body.model).to.eql(pm.environment.get('modelId')); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"metric\":\"accuracy\",\"value\":1.5,\"author\":\"{{userId}}\",\"model\":\"{{cascadeModelId}}\"}" },
-            "url": "{{baseUrl}}/evaluations"
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "evaluations"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"accuracy\",\n  \"value\": 0.95,\n  \"datasetName\": \"DarijaNER-test\",\n  \"comment\": \"Bons resultats sur le jeu de test\",\n  \"author\": \"{{userId}}\",\n  \"model\": \"{{modelId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Invalid body', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('BODY_NOT_VALID');"] } }]
+          "response": []
         },
         {
-          "name": "Unknown path",
-          "request": { "method": "GET", "url": "{{baseUrl}}/unknown" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Unknown path', () => pm.response.to.have.status(404));", "pm.expect(pm.response.json().error).to.eql('PATH_NOT_FOUND');"] } }]
+          "name": "4.2 Lister les evaluations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('structure List', () => pm.expect(pm.response.json()).to.have.keys('data','total','page','limit'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/evaluations?page=0&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "evaluations"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "4.3 Evaluations d'un modele",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('bon modele', () => pm.expect(pm.response.json().data[0].model).to.eql(pm.environment.get('modelId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models/{{modelId}}/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models",
+                "{{modelId}}",
+                "evaluations"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "4.4 Evaluations d'un utilisateur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('bon auteur', () => pm.expect(pm.response.json().data[0].author.id).to.eql(pm.environment.get('userId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userId}}/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userId}}",
+                "evaluations"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "4.5 Supprimer une evaluation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('id renvoye', () => pm.expect(pm.response.json().id).to.eql(pm.environment.get('evaluationId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/evaluations/{{evaluationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "evaluations",
+                "{{evaluationId}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "4.6 Creer une evaluation (test de cascade)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('cascadeEvaluationId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "evaluations"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"rmse\",\n  \"value\": 0.25,\n  \"author\": \"{{userId}}\",\n  \"model\": \"{{cascadeModelId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
         }
       ]
     },
     {
-      "name": "SERVER_ERROR (isolated database fault)",
-      "description": "Run this folder only after completing the other folders and deliberately dropping the users table in the isolated QA database. Never run against registry.db.",
+      "name": "5. Suppressions et cascade",
       "item": [
         {
-          "name": "Unexpected server error is sanitized",
-          "request": { "method": "GET", "url": "{{baseUrl}}/users" },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Server error HTTP status', () => pm.response.to.have.status(500));", "pm.expect(pm.response.json()).to.eql({ error: 'SERVER_ERROR' });", "pm.expect(pm.response.text()).not.to.include('users');"] } }]
+          "name": "5.1 Supprimer un modele",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('id renvoye', () => pm.expect(pm.response.json().id).to.eql(pm.environment.get('modelId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models/{{modelId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models",
+                "{{modelId}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "5.2 Verifier la suppression du modele",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('error = RESOURCE_NOT_FOUND', () => pm.expect(pm.response.json().error).to.eql('RESOURCE_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models/{{modelId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models",
+                "{{modelId}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "5.3 Supprimer l'utilisateur (cascade)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('id renvoye', () => pm.expect(pm.response.json().id).to.eql(pm.environment.get('userId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "5.4 Verifier : modele de l'utilisateur supprime",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('error = RESOURCE_NOT_FOUND', () => pm.expect(pm.response.json().error).to.eql('RESOURCE_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models/{{cascadeModelId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models",
+                "{{cascadeModelId}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "5.5 Verifier : evaluation de l'utilisateur supprimee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('evaluation absente', () => pm.expect(pm.response.json().data.some(e => e.id === pm.environment.get('cascadeEvaluationId'))).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/evaluations?page=0&limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "evaluations"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Gestion des erreurs",
+      "item": [
+        {
+          "name": "6.1 PARAMS_NOT_VALID : id invalide",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error = PARAMS_NOT_VALID', () => pm.expect(pm.response.json().error).to.eql('PARAMS_NOT_VALID'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/123",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "123"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "6.2 PARAMS_NOT_VALID : limit hors bornes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error = PARAMS_NOT_VALID', () => pm.expect(pm.response.json().error).to.eql('PARAMS_NOT_VALID'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models?limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "6.3 BODY_NOT_VALID : accuracy > 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error = BODY_NOT_VALID', () => pm.expect(pm.response.json().error).to.eql('BODY_NOT_VALID'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "evaluations"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metric\": \"accuracy\",\n  \"value\": 1.5,\n  \"author\": \"aaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"model\": \"bbbbbbbbbbbbbbbbbbbbbbbb\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "6.4 BODY_NOT_VALID : email interdit en modification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error = BODY_NOT_VALID', () => pm.expect(pm.response.json().error).to.eql('BODY_NOT_VALID'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{seedUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{seedUserId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nouveau@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "6.5 RESOURCE_NOT_FOUND : modele inexistant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('error = RESOURCE_NOT_FOUND', () => pm.expect(pm.response.json().error).to.eql('RESOURCE_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models/aaaaaaaaaaaaaaaaaaaaaaaa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models",
+                "aaaaaaaaaaaaaaaaaaaaaaaa"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "6.6 PATH_NOT_FOUND : chemin inconnu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('error = PATH_NOT_FOUND', () => pm.expect(pm.response.json().error).to.eql('PATH_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/unknown",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "unknown"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "7. SERVER_ERROR (panne de base simulee)",
+      "description": "Avant cette requete : dans la console H2, executer DROP TABLE evaluations. Relancer l'API ensuite.",
+      "item": [
+        {
+          "name": "7.1 SERVER_ERROR : erreur inattendue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('500 Internal Server Error', () => pm.response.to.have.status(500));",
+                  "pm.test('aucun detail interne', () => pm.expect(pm.response.json()).to.eql({ error: 'SERVER_ERROR' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "evaluations"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
         }
       ]
     }

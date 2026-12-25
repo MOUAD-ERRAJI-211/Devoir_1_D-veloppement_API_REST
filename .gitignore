@@ -16,3 +16,6 @@ __pycache__/
 !.env.example
 .idea/
 .vscode/
+target/
+*.iml
+.mvn/wrapper/maven-wrapper.jar
